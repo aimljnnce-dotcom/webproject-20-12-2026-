@@ -1,0 +1,1023 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#123B5D">
+  <title>FindHope | Missing Person Finder</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.svg" type="image/svg+xml">
+  <style>
+    html[data-theme="light"] { background: #F4F7FB; }
+    html[data-theme="dark"] { background: #0B1422; }
+  </style>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("findhope_theme");
+        var theme = (saved === "light" || saved === "dark")
+          ? saved
+          : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.style.colorScheme = theme;
+        var contrast = localStorage.getItem("findhope_contrast");
+        if (contrast === "high") document.documentElement.dataset.contrast = "high";
+        var scale = localStorage.getItem("findhope_text_scale");
+        if (scale === "large" || scale === "xl") document.documentElement.dataset.textScale = scale;
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="case-status.css">
+  <link rel="stylesheet" href="chatbot.css">
+</head>
+<body>
+  <div class="utility-strip" role="region" aria-label="Emergency guidance and accessibility tools">
+    <div class="utility-emergency">
+      <span class="emergency-pill">SOS 112</span>
+      <span>Emergency? Call <strong>112</strong> or local police first · <small>FindHope assists coordination &amp; is not a dispatch center</small></span>
+      <button class="utility-btn urgent-link" type="button" onclick="requireCitizen('report')">Urgent Report</button>
+    </div>
+    <div class="utility-a11y">
+      <div class="text-scale-group" role="group" aria-label="Adjust text size">
+        <button class="utility-btn active" type="button" data-text-scale-btn="normal" onclick="FindHopePwa.applyTextScale('normal')" aria-pressed="true" title="Standard text size">A</button>
+        <button class="utility-btn" type="button" data-text-scale-btn="large" onclick="FindHopePwa.applyTextScale('large')" aria-pressed="false" title="Large text size">A+</button>
+        <button class="utility-btn" type="button" data-text-scale-btn="xl" onclick="FindHopePwa.applyTextScale('xl')" aria-pressed="false" title="Extra large text size">A++</button>
+      </div>
+      <button class="utility-btn" id="contrastToggleBtn" type="button" onclick="FindHopePwa.toggleHighContrast()" aria-pressed="false">Contrast</button>
+      <button class="utility-btn hidden" id="pwaInstallBtn" type="button" onclick="FindHopePwa.installPwaApp()">Install App</button>
+    </div>
+  </div>
+
+  <header class="topbar" id="topbar">
+    <a class="brand" href="#" onclick="showPage('home');return false">
+      <span class="brand-logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="7"/>
+          <path d="m20 20-3.8-3.8"/>
+          <path d="M11 8v6M8 11h6"/>
+        </svg>
+      </span>
+      <span>FindHope</span>
+    </a>
+
+    <div class="topbar-nav-wrap">
+      <nav id="mainNav" aria-label="Main navigation">
+        <button class="nav-link active" data-page="home" onclick="showPage('home')">Home</button>
+        <button class="nav-link" data-page="search" onclick="showPage('search')">Search Reports</button>
+        <button class="nav-link" data-page="citizenDashboard" onclick="requireCitizen('citizenDashboard')">Track My Case</button>
+        <button class="nav-link" data-page="report" onclick="requireCitizen('report')">Report Missing</button>
+        <button class="nav-link" data-page="found" onclick="requireCitizen('found')">Report Found</button>
+        <button class="nav-link" data-page="aiChat" onclick="openFindHopeChat()">Chat with AI</button>
+      </nav>
+    </div>
+
+    <div class="topbar-right">
+      <button class="theme-toggle" id="themeToggleBtn" type="button" onclick="toggleTheme()" aria-label="Switch color theme" aria-pressed="false">
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"/>
+          <path d="M12 2v2M12 20v2m-7.07-15.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2m-15.66 6.34 1.41-1.41M17.66 6.34l1.41-1.41"/>
+        </svg>
+        <span id="themeToggleLabel">Dark</span>
+      </button>
+
+      <div class="nav-actions" id="navActions">
+        <button class="btn btn-outline" onclick="showPage('login')">Login</button>
+        <button class="btn btn-primary" onclick="showPage('register')">Create account</button>
+      </div>
+
+      <button class="mobile-menu-btn" id="mobileNavBtn" type="button" onclick="toggleMobileNav()" aria-label="Toggle navigation menu" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <div id="connectionStatusBanner" class="connection-banner hidden" role="status" aria-live="polite"></div>
+
+  <main>
+    <section id="homePage" class="page active">
+      <div class="hero">
+        <div class="hero-copy">
+          <span class="eyebrow">COMMUNITY • CARE • ACTION</span>
+          <h1>Together, We Bring <span>Missing People Home.</span></h1>
+          <p>A trusted community and police-coordinated platform to report missing loved ones, share found-person details, submit confidential sighting tips, and track case progress in real time.</p>
+          <div class="hero-actions">
+            <button class="btn btn-primary btn-large" onclick="requireCitizen('report')">Report Missing Person</button>
+            <button class="btn btn-secondary btn-large" onclick="requireCitizen('found')">Report Found Person</button>
+            <button class="btn btn-light btn-large" onclick="showPage('search')">View Recent Reports</button>
+          </div>
+          <p class="small-note">If someone is in immediate danger, contact emergency services or local police directly. This platform is an educational prototype and does not replace an official police complaint.</p>
+        </div>
+        <div class="hero-art">
+          <div class="hero-circle"></div>
+          <div class="hero-card">
+            <div class="hero-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                <path d="m9 12 2 2 4-4"/>
+              </svg>
+            </div>
+            <h3>Verified Rapid Response</h3>
+            <p>Every public alert is reviewed by authorized police officers before appearing in the community directory.</p>
+            <div class="hero-checklist">
+              <div class="hero-check-item"><span class="hero-check-dot"></span>Private citizen case tracking</div>
+              <div class="hero-check-item"><span class="hero-check-dot"></span>Confidential sighting leads</div>
+              <div class="hero-check-item"><span class="hero-check-dot"></span>Automated found-person matching</div>
+            </div>
+          </div>
+          <div class="floating-tag">✦ Community &amp; Police Coordinated</div>
+        </div>
+      </div>
+
+      <div class="stats-wrap">
+        <section class="stats" aria-label="Platform statistics">
+          <div class="stat-card"><strong id="statTotalMissing">0</strong><span>Missing Reports</span></div>
+          <div class="stat-card"><strong id="statMissing">0</strong><span>Active Cases</span></div>
+          <div class="stat-card"><strong id="statResolved">0</strong><span>Reunited Families</span></div>
+          <div class="stat-card"><strong id="statFound">0</strong><span>Found-Person Reports</span></div>
+        </section>
+      </div>
+
+      <section class="section">
+        <div class="section-heading">
+          <div><span class="eyebrow">HOW IT WORKS</span><h2>Clear steps toward reunion.</h2></div>
+          <p>Share accurate information and let authorized police verify cases, match leads, and coordinate follow-up.</p>
+        </div>
+        <div class="steps-grid">
+          <article class="step-card"><span class="step-num">01</span><h3>Submit a Missing Report</h3><p>Verify your email and Indian mobile via OTP, then provide identifying details, a recent photograph, and last-seen date/time.</p></article>
+          <article class="step-card"><span class="step-num">02</span><h3>Share Found &amp; Sighting Info</h3><p>Report a person you found or send a confidential sighting lead strictly to authorized police officers.</p></article>
+          <article class="step-card"><span class="step-num">03</span><h3>Police Verification &amp; Tracking</h3><p>Approved officers with mandatory 2FA verify reports, cross-match leads, assign investigators, and update your timeline.</p></article>
+        </div>
+      </section>
+
+      <section class="section" style="padding-top:26px">
+        <div class="trust-banner">
+          <div>
+            <span class="eyebrow">TRUST, PRIVACY &amp; COMMUNITY ASSISTANCE</span>
+            <h2>Built with strict account verification and case-level privacy.</h2>
+            <p>Citizen reports stay private until police verification. Sighting tips, found-person photos, and investigation notes are isolated to authorized officers.</p>
+          </div>
+          <div class="trust-pills">
+            <span class="trust-pill">✓ Dual Email &amp; Mobile OTP</span>
+            <span class="trust-pill">✓ Mandatory Police 2FA &amp; Admin Approval</span>
+            <span class="trust-pill">✓ Station-Scoped Privacy</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="section recent-section">
+        <div class="section-heading">
+          <div><span class="eyebrow">RECENT SUBMISSIONS</span><h2>Recently verified alerts</h2></div>
+          <button class="text-btn" onclick="showPage('search')">View all reports →</button>
+        </div>
+        <div class="search-tools" style="max-width:none;margin:0 0 22px">
+          <input id="homeSearchInput" placeholder="Filter active alerts by name, location, or Case ID...">
+          <select id="homeStatusFilter" aria-label="Filter recent alerts by status">
+            <option value="all">All verified statuses</option>
+            <option>Under Verification</option>
+            <option>FIR Registered</option>
+            <option>Investigation Started</option>
+            <option>Found information</option>
+          </select>
+        </div>
+        <div id="recentCards" class="cards-grid"></div>
+      </section>
+
+      <section class="section recent-section">
+        <div class="section-heading"><div><span class="eyebrow">CASE ARCHIVE</span><h2>Resolved &amp; closed archive</h2></div></div>
+        <div id="recentClosedCards" class="cards-grid"></div>
+      </section>
+    </section>
+
+    <section id="loginPage" class="page narrow-page">
+      <div class="login-layout">
+        <aside class="login-visual" aria-label="FindHope community">
+          <div class="login-visual-copy">
+            <span class="eyebrow">HERE FOR EACH OTHER</span>
+            <h2>A little care can lead the way home.</h2>
+            <p>Every thoughtful report and shared sighting helps communities and responders look out for one another.</p>
+          </div>
+          <svg class="login-illustration" viewBox="0 0 520 360" role="img" aria-label="Illustration of community members supporting one another">
+            <rect x="14" y="12" width="492" height="336" rx="28" fill="var(--card)" stroke="var(--border)" stroke-width="2"/>
+            <circle cx="392" cy="92" r="46" fill="var(--secondary)"/>
+            <circle cx="392" cy="92" r="24" fill="var(--primary)" opacity=".24"/>
+            <path d="M14 252c74-44 147-31 217 1 77 35 167 18 275-28v123H14z" fill="var(--surface)"/>
+            <path d="M14 282c85-40 152-26 234 11 77 35 162 22 258-7v62H14z" fill="var(--secondary)"/>
+            <g stroke="var(--primary)" stroke-linecap="round" stroke-linejoin="round" stroke-width="8" opacity=".85">
+              <path d="M191 312v-64m0 20-23 21m23-21 21 17" fill="none"/>
+              <path d="M348 312v-68m0 23 24-18m-24 18-22 19" fill="none"/>
+            </g>
+            <path d="M163 311c2-40 9-69 29-73 24-4 35 21 38 73z" fill="var(--primary)" opacity=".72"/>
+            <path d="M316 311c2-44 11-71 32-71 23 0 34 29 37 71z" fill="var(--primary)" opacity=".50"/>
+            <circle cx="193" cy="217" r="22" fill="var(--border-strong)"/>
+            <circle cx="348" cy="214" r="23" fill="var(--border-strong)"/>
+            <path d="M214 258c19 5 34 7 50 3 14-4 24-12 34-26" fill="none" stroke="var(--primary)" stroke-linecap="round" stroke-width="6" opacity=".65"/>
+            <path d="M264 134c-16-17-42 7 0 37 42-30 16-54 0-37z" fill="var(--primary)" opacity=".75"/>
+          </svg>
+          <div class="login-visual-note"><span class="login-note-mark">✦</span><span><strong>Community starts here</strong><small>One caring step at a time</small></span></div>
+        </aside>
+        <div class="form-shell login-form-shell">
+          <span class="eyebrow">WELCOME BACK</span><h1>Sign in to FindHope</h1><p class="muted">Choose the correct portal for your account.</p>
+          <div class="role-switch three-col">
+            <button class="role-option selected" id="citizenRoleBtn" type="button" onclick="setLoginRole('citizen')">Citizen</button>
+            <button class="role-option" id="policeRoleBtn" type="button" onclick="setLoginRole('police')">Police Officer Login</button>
+            <button class="role-option" id="spRoleBtn" type="button" onclick="setLoginRole('sp')">Superintendent of Police (SP)</button>
+          </div>
+          <form id="loginForm">
+            <label id="loginPoliceIdWrap" class="hidden"><span id="loginPoliceIdLabelText">Police ID</span><input id="loginPoliceId" autocomplete="username" placeholder="FH-POLICE-01"></label>
+            <label><span id="loginEmailLabelText">Email address</span><input type="email" id="loginEmail" required placeholder="you@example.com"></label>
+            <label>Password<span class="password-input-wrap"><input type="password" id="loginPassword" required placeholder="Enter password" autocomplete="current-password"><button class="btn btn-outline password-toggle" type="button" onclick="togglePassword('loginPassword',this)" aria-label="Show password">Show</button></span></label>
+            <button class="btn btn-primary full-width" id="loginSubmitBtn" type="submit">Sign in</button>
+          </form>
+          <div id="policeCreateAccountWrap" class="hidden" style="margin-top:12px">
+            <button class="btn btn-outline full-width" id="createPoliceAccountBtn" type="button" onclick="FindHopeAuth.openPoliceRegistration()">Create Police Account</button>
+          </div>
+          <p class="form-foot">New here? <button class="inline-btn" type="button" onclick="showPage('register')">Create Citizen / Police account</button></p>
+          <p class="form-foot">Command role? <button class="inline-btn" type="button" onclick="showPage('applySp')">Apply for New SP Account</button> · <button class="inline-btn" type="button" onclick="showPage('changePassword')">Forgot / change password</button></p>
+          <div class="demo-hint"><b>Access</b><br>Search verified alerts without signing in. Citizens and verified Police Officers can register directly, or apply for a Superintendent of Police command account pending active SP review.</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="registerPage" class="page narrow-page">
+      <div class="form-shell">
+        <div class="breadcrumb"><button class="text-btn" type="button" onclick="showPage('home')">Home</button> <span>/</span> <span>Register</span></div>
+        <span class="eyebrow">VERIFIED REGISTRATION</span>
+        <h1 id="regRoleHeading">Create your citizen account</h1>
+        <p class="muted">Complete email and Indian mobile OTP verification to activate your FindHope account.</p>
+        <div class="role-switch" style="margin-bottom:14px">
+          <button class="role-option selected" id="regCitizenRoleBtn" type="button" onclick="FindHopeAuth.setRegisterRole('citizen')">Citizen</button>
+          <button class="role-option" id="regPoliceRoleBtn" type="button" onclick="FindHopeAuth.setRegisterRole('police')">Police Officer</button>
+        </div>
+        <form id="registerForm" novalidate>
+          <label>Full name *<input id="regName" required maxlength="80" placeholder="Enter your full name"></label>
+          <label>Email address *<input id="regEmail" type="email" required placeholder="user@gmail.com" autocomplete="email"><small id="regEmailFeedback" class="field-feedback muted">Normalized to lowercase on submit</small></label>
+          <label>Indian mobile number *<input id="regPhone" type="tel" required placeholder="9876543210 or +919876543210" autocomplete="tel"><small id="regPhoneFeedback" class="field-feedback muted">Normalized to E.164 format (+91XXXXXXXXXX)</small></label>
+          <div id="regPoliceFieldsWrap" class="hidden">
+            <label>Official Police ID *<input id="regPoliceId" maxlength="32" placeholder="FH-POLICE-11 or KA-BLR-104"><small id="regPoliceIdFeedback" class="field-feedback muted">Requires Superintendent of Police (SP) approval before login</small></label>
+            <label>Designation *<input id="regDesignation" maxlength="80" list="policeDesignationList" placeholder="e.g. Inspector, Sub-Inspector, ASI">
+              <datalist id="policeDesignationList">
+                <option value="Inspector">
+                <option value="Sub-Inspector">
+                <option value="Assistant Sub-Inspector">
+                <option value="Head Constable">
+                <option value="Police Constable">
+                <option value="Deputy Superintendent of Police">
+              </datalist>
+            </label>
+            <label>Police station *<input id="regStation" maxlength="120" placeholder="Assigned police station name"></label>
+          </div>
+          <label>Create password *<span class="password-input-wrap"><input id="regPassword" type="password" minlength="8" maxlength="128" required placeholder="At least 8 chars (A-Z, a-z, 0-9, special)" autocomplete="new-password"><button class="btn btn-outline password-toggle" type="button" onclick="togglePassword('regPassword',this)" aria-label="Show password">Show</button></span></label>
+          <div id="regPasswordMeter" class="pwd-meter"></div>
+          <label>Confirm password *<span class="password-input-wrap"><input id="regConfirmPassword" type="password" minlength="8" maxlength="128" required placeholder="Re-enter password" autocomplete="new-password"><button class="btn btn-outline password-toggle" type="button" onclick="togglePassword('regConfirmPassword',this)" aria-label="Show password">Show</button></span><small id="regConfirmFeedback" class="field-feedback muted"></small></label>
+          <label class="consent"><input type="checkbox" id="regAcceptTerms" required> <span id="regTermsLabel">I accept the FindHope Privacy Policy and Terms of Service and consent to email/SMS verification alerts.</span></label>
+          <button class="btn btn-primary full-width" id="regSubmitBtn" type="submit">Create Account &amp; Send OTPs</button>
+        </form>
+        <div id="policeRegSubmittedCard" class="notice success-banner hidden" style="margin-top:16px"></div>
+        <p class="form-foot">Applying as Superintendent of Police? <button class="inline-btn" type="button" onclick="showPage('applySp')">Apply for New SP Account</button></p>
+        <p class="form-foot">Already registered? <button class="inline-btn" type="button" onclick="showPage('login')">Sign in here</button></p>
+      </div>
+    </section>
+
+    <section id="applySpPage" class="page narrow-page">
+      <div class="form-shell">
+        <div class="breadcrumb"><button class="text-btn" type="button" onclick="showPage('home')">Home</button> <span>/</span> <button class="text-btn" type="button" onclick="showPage('login')">Login</button> <span>/</span> <span>Apply for New SP Account</span></div>
+        <span class="eyebrow">COMMAND REVIEW APPLICATION</span>
+        <h1>Apply for New SP Account</h1>
+        <p class="muted">Submit official Superintendent of Police credentials and a supporting appointment or department verification document. Access remains inactive until approved by an existing SP.</p>
+        <div class="notice warning-notice" style="margin-bottom:14px">
+          <strong>Strict SP Governance</strong>: New SP accounts are created inactive under <strong>Pending Approval</strong> and require explicit active-SP approval. Ordinary Police Officers cannot approve SP applications.
+        </div>
+        <form id="applySpForm" novalidate>
+          <div class="form-grid">
+            <label>Full Name *<input id="applySpName" required maxlength="80" placeholder="Enter officer full name"></label>
+            <label>Unique SP ID *<input id="applySpId" required maxlength="32" placeholder="SP-POLICE-02"><small id="applySpIdFeedback" class="field-feedback muted">Must be a unique alphanumeric SP identifier</small></label>
+            <label>Official Email *<input id="applySpEmail" type="email" required placeholder="sp.district@findhope.in" autocomplete="email"><small id="applySpEmailFeedback" class="field-feedback muted">Normalized to lowercase on submit</small></label>
+            <label>Indian Mobile Number *<input id="applySpPhone" type="tel" required placeholder="9876543210 or +919876543210" autocomplete="tel"><small id="applySpPhoneFeedback" class="field-feedback muted">Normalized to +91XXXXXXXXXX</small></label>
+            <label>Police Station / Command *<input id="applySpStation" required maxlength="120" placeholder="e.g. JAYANAGAR"></label>
+            <label>Designation *<input id="applySpDesignation" required maxlength="80" value="Superintendent of Police"></label>
+          </div>
+          <label>Verification Document (Official ID / Appointment Order — JPG, PNG, WebP, or PDF, max 3 MB) *
+            <input type="file" id="applySpDoc" accept="image/jpeg,image/png,image/webp,application/pdf" required>
+            <small id="applySpDocInfo" class="field-feedback muted">Reviewed securely by an active Superintendent of Police</small>
+          </label>
+          <label>Jurisdiction &amp; Application Notes<textarea id="applySpNotes" rows="2" maxlength="1000" placeholder="Command assignment or official verification context..."></textarea></label>
+          <label>Create Password *<span class="password-input-wrap"><input id="applySpPassword" type="password" minlength="8" maxlength="128" required placeholder="At least 8 chars (A-Z, a-z, 0-9, special)" autocomplete="new-password"><button class="btn btn-outline password-toggle" type="button" onclick="togglePassword('applySpPassword',this)" aria-label="Show password">Show</button></span></label>
+          <div id="applySpPasswordMeter" class="pwd-meter"></div>
+          <label>Confirm Password *<span class="password-input-wrap"><input id="applySpConfirmPassword" type="password" minlength="8" maxlength="128" required placeholder="Re-enter password" autocomplete="new-password"><button class="btn btn-outline password-toggle" type="button" onclick="togglePassword('applySpConfirmPassword',this)" aria-label="Show password">Show</button></span></label>
+          <small id="applySpConfirmFeedback" class="field-feedback muted"></small>
+          <label class="consent"><input type="checkbox" id="applySpAcceptTerms" required><span>I solemnly declare that the submitted Superintendent of Police credentials and verification document are authentic and authorized for command review.</span></label>
+          <button class="btn btn-primary full-width" type="submit" id="applySpSubmitBtn">Submit SP Account Application</button>
+        </form>
+        <div id="applySpSubmittedCard" class="notice success-banner hidden" style="margin-top:18px"></div>
+        <p class="form-foot"><button class="inline-btn" type="button" onclick="showPage('login')">Back to Sign In</button></p>
+      </div>
+    </section>
+
+    <section id="verifyOtpPage" class="page narrow-page">
+      <div class="form-shell">
+        <span class="eyebrow" id="verifyRoleBadge">ACCOUNT VERIFICATION</span>
+        <h1 id="verifyTitle">Verify Your Email &amp; Mobile Number</h1>
+        <p class="muted" id="verifySubtitle">Enter both 6-digit OTP verification codes to activate your account.</p>
+
+        <div class="progress-stepper" aria-label="Verification progress">
+          <div class="step-pill done">1. Details Submitted ✓</div>
+          <div class="step-pill" id="verifyStepEmailCheck">2. Email OTP</div>
+          <div class="step-pill" id="verifyStepPhoneCheck">3. Mobile OTP</div>
+          <div class="step-pill" id="verifyStepCompleteCheck">4. Activated</div>
+        </div>
+
+        <div class="otp-dual-grid">
+          <div class="otp-verify-card" id="verifyEmailCard">
+            <div class="case-card-heading">
+              <strong>Email Verification</strong>
+              <span class="status-badge status-report-submitted" id="verifyEmailStatusPill">Pending OTP</span>
+            </div>
+            <small class="muted">Code sent to: <strong id="verifyEmailTarget"></strong></small>
+            <div id="verifyEmailFormWrap">
+              <div id="verifyEmailDemoBanner" class="demo-otp-banner hidden"></div>
+              <div id="verifyEmailOtpBoxes"></div>
+              <small class="otp-timer" id="verifyEmailExpiry">Expires in 05:00</small>
+              <small class="field-feedback invalid" id="verifyEmailError"></small>
+              <div class="case-action-row" style="margin-top:10px">
+                <button class="btn btn-primary" type="button" id="verifyEmailOtpBtn">Verify Email OTP</button>
+                <button class="btn btn-outline" type="button" id="resendEmailOtpBtn">Resend Email OTP</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="otp-verify-card" id="verifyPhoneCard">
+            <div class="case-card-heading">
+              <strong>Indian Mobile Verification (SMS)</strong>
+              <span class="status-badge status-report-submitted" id="verifyPhoneStatusPill">Pending OTP</span>
+            </div>
+            <small class="muted">Code target: <strong id="verifyPhoneTarget"></strong></small>
+            <div id="verifyPhoneFormWrap">
+              <div id="verifySmsDemoBanner" class="demo-otp-banner hidden"></div>
+              <div id="verifySmsOtpBoxes"></div>
+              <small class="otp-timer" id="verifyPhoneExpiry">Expires in 05:00</small>
+              <small class="field-feedback invalid" id="verifyPhoneError"></small>
+              <div class="case-action-row" style="margin-top:10px">
+                <button class="btn btn-secondary" type="button" id="verifySmsOtpBtn">Verify Mobile OTP</button>
+                <button class="btn btn-outline" type="button" id="resendSmsOtpBtn">Resend Mobile OTP</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="citizenActivatedCard" class="notice success-banner hidden" style="margin-top:20px">
+          <strong>✓ Verification Complete — Citizen Account Activated!</strong>
+          <p style="margin:6px 0 12px">Both your email address and Indian mobile number are verified. You may now sign in to submit missing-person reports and track cases.</p>
+          <button class="btn btn-primary" type="button" onclick="showPage('login')">Proceed to Sign In</button>
+        </div>
+
+        <div id="policePendingApprovalCard" class="notice warning-notice hidden" style="margin-top:20px">
+          <strong id="policeApprovalHeading">⏳ Account Approval Status</strong>
+          <p style="margin:6px 0 8px">Status: <strong id="policeApprovalStateText">Pending Approval from Superintendent of Police</strong></p>
+          <p id="policeRejectionReasonDetail" class="hidden" style="margin:6px 0 10px"></p>
+          <p id="policeApprovalNoticeCopy" style="margin:0 0 12px">Your police officer registration must be verified and approved by the Superintendent of Police before dashboard sign-in is enabled.</p>
+          <button class="btn btn-outline" type="button" onclick="showPage('login')">Back to Sign In</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="twoFactorPage" class="page narrow-page">
+      <div class="form-shell" style="max-width:520px;margin:0 auto">
+        <span class="eyebrow" id="twoFactorRoleLabel">TWO-FACTOR AUTHENTICATION</span>
+        <h1>Verify Sign-In Code</h1>
+        <p class="muted" id="twoFactorChannelMsg">Enter the 6-digit Two-Factor verification code for your account.</p>
+        <div id="twoFactorDemoBanner" class="demo-otp-banner hidden" style="margin-top:10px"></div>
+        <div id="twoFactorOtpBoxes" style="margin:18px 0 10px"></div>
+        <small class="otp-timer" id="twoFactorExpiry">Expires in 05:00</small>
+        <div id="twoFactorFeedback" class="notice warning-notice hidden" style="margin-top:12px"></div>
+        <div class="case-action-row" style="margin-top:16px">
+          <button class="btn btn-primary" type="button" id="verifyTwoFactorBtn">Verify &amp; Sign In</button>
+          <button class="btn btn-outline" type="button" id="resendTwoFactorBtn">Resend 2FA Code</button>
+          <button class="btn btn-light" type="button" onclick="showPage('login')">Cancel</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="changePasswordPage" class="page narrow-page">
+      <div class="form-shell">
+        <div class="breadcrumb"><button class="text-btn" type="button" onclick="showPage('home')">Home</button> <span>/</span> <button class="text-btn" type="button" onclick="showPage('login')">Login</button> <span>/</span> <span>Account Recovery</span></div>
+        <span class="eyebrow">ACCOUNT RECOVERY</span>
+        <h1 id="changePasswordHeading">Forgot / Reset Password</h1>
+        <p class="muted" id="changePasswordSubtitle">Recover access securely via Email OTP or Indian Mobile SMS OTP. Password resets invalidate all existing sessions.</p>
+        <div class="role-switch three-col" style="margin-bottom:10px">
+          <button class="role-option selected" id="forgotCitizenBtn" type="button">Citizen Account</button>
+          <button class="role-option" id="forgotPoliceBtn" type="button">Police Officer</button>
+          <button class="role-option" id="forgotSpBtn" type="button">Superintendent (SP)</button>
+        </div>
+        <div class="role-switch" style="margin-top:0">
+          <button class="role-option selected" id="forgotEmailChannelBtn" type="button">Via Email OTP</button>
+          <button class="role-option" id="forgotSmsChannelBtn" type="button">Via Indian Mobile SMS OTP</button>
+        </div>
+        <form id="changePasswordForm" novalidate>
+          <label><span id="changeIdentifierLabel">Registered email address</span><input id="changeIdentifier" type="email" required placeholder="you@example.com"></label>
+          <button class="btn btn-outline full-width" type="button" id="requestResetCodeBtn">Send 6-Digit Recovery OTP</button>
+          <div id="forgotRecoveryNotice" class="notice hidden" role="status" style="margin-top:14px"></div>
+          <div id="forgotStep2Wrap" class="hidden" style="margin-top:16px">
+            <div id="forgotDemoBanner" class="demo-otp-banner hidden" style="margin-bottom:10px"></div>
+            <label>Enter 6-digit recovery OTP</label>
+            <div id="forgotOtpBoxes"></div>
+            <small class="otp-timer" id="forgotOtpExpiry">Expires in 05:00</small>
+            <label>New strong password<span class="password-input-wrap"><input type="password" id="forgotNewPassword" minlength="8" maxlength="128" autocomplete="new-password" placeholder="At least 8 chars (A-Z, a-z, 0-9, special)"><button class="btn btn-outline password-toggle" type="button" onclick="togglePassword('forgotNewPassword',this)" aria-label="Show password">Show</button></span></label>
+            <div id="forgotPasswordMeter" class="pwd-meter"></div>
+            <label>Confirm new password<span class="password-input-wrap"><input type="password" id="forgotConfirmPassword" minlength="8" maxlength="128" autocomplete="new-password" placeholder="Confirm new password"><button class="btn btn-outline password-toggle" type="button" onclick="togglePassword('forgotConfirmPassword',this)" aria-label="Show password">Show</button></span></label>
+            <button class="btn btn-primary full-width" type="submit" id="savePasswordBtn">Reset Password &amp; Sign Out Devices</button>
+          </div>
+        </form>
+        <p class="form-foot"><button class="inline-btn" type="button" onclick="showPage('login')">Back to sign in</button></p>
+      </div>
+    </section>
+
+    <section id="citizenDashboardPage" class="page">
+      <div class="breadcrumb"><button class="text-btn" type="button" onclick="showPage('home')">Home</button> <span>/</span> <span>Citizen Dashboard</span></div>
+      <div class="citizen-hero-banner">
+        <div>
+          <span class="eyebrow">PERSONALIZED CITIZEN DASHBOARD</span>
+          <h1 id="citizenWelcomeHeading">Welcome to Track My Case</h1>
+          <p class="muted" id="citizenWelcomeSub">Monitor your missing-person cases, handling officer details, real-time notifications, and account security settings.</p>
+        </div>
+        <div class="case-action-row">
+          <button class="btn btn-primary" type="button" onclick="requireCitizen('report')">+ Report Missing</button>
+          <button class="btn btn-secondary" type="button" onclick="requireCitizen('found')">+ Report Found</button>
+          <button class="btn btn-outline" type="button" onclick="openFindHopeChat()">AI Assistant</button>
+        </div>
+      </div>
+
+      <div class="citizen-subtabs" role="tablist">
+        <button class="role-option selected" id="citizenTabCasesBtn" type="button" onclick="setCitizenSubTab('cases')">Overview &amp; My Cases</button>
+        <button class="role-option" id="citizenTabSecurityBtn" type="button" onclick="setCitizenSubTab('security')">Account Security Settings</button>
+      </div>
+
+      <div id="citizenOverviewView">
+        <div class="citizen-overview-stats" id="citizenOverviewStats"></div>
+        <div class="case-dashboard-grid">
+          <section class="dashboard-panel">
+            <div class="section-heading"><div><span class="eyebrow">CASE LOOKUP &amp; TIMELINE</span><h2>Track Case Progress</h2></div></div>
+            <form id="caseSearchForm" class="case-search-form">
+              <label for="citizenCaseId">Search by Case ID</label>
+              <div class="case-search-controls"><input id="citizenCaseId" maxlength="16" placeholder="FH-2026-001" required><button class="btn btn-primary" type="submit">Track case</button></div>
+            </form>
+            <div id="citizenCaseTimeline" class="case-timeline-panel"><div class="empty-state">Choose one of your cases or search by Case ID to view its timeline.</div></div>
+          </section>
+          <section class="dashboard-panel">
+            <div class="section-heading"><div><span class="eyebrow">NOTIFICATION CENTER</span><h2>Recent Updates</h2></div></div>
+            <div id="citizenNotifications"></div>
+          </section>
+        </div>
+        <section class="section dashboard-cases-section">
+          <div class="section-heading">
+            <div><span class="eyebrow">YOUR REPORTED CASES</span><h2>My missing-person cases</h2></div>
+            <div class="case-manager-search">
+              <input id="citizenCaseFilterQuery" placeholder="Filter by Case ID, name, or location">
+              <select id="citizenCaseFilterStatus" aria-label="Filter your cases by status">
+                <option value="all">All statuses</option>
+                <option value="Report Submitted">Submitted</option>
+                <option value="Under Verification">Under Review</option>
+                <option value="FIR Registered">FIR Registered</option>
+                <option value="Investigation Started">Active Investigation</option>
+                <option value="Person Found">Person Found</option>
+                <option value="Case Closed">Case Closed</option>
+              </select>
+            </div>
+          </div>
+          <div id="citizenCases" class="case-cards-grid"></div>
+        </section>
+        <section class="section dashboard-cases-section">
+          <div class="section-heading"><div><span class="eyebrow">COMMUNITY SUBMISSIONS</span><h2>My found-person reports</h2></div><button class="btn btn-secondary" onclick="requireCitizen('found')">Report Found Person</button></div>
+          <div id="citizenFoundReports" class="case-cards-grid"></div>
+        </section>
+      </div>
+
+      <div id="citizenSecurityView" class="hidden">
+        <div id="citizenSecurityContainer"></div>
+      </div>
+    </section>
+
+    <section id="reportPage" class="page">
+      <div class="breadcrumb"><button class="text-btn" type="button" onclick="showPage('home')">Home</button> <span>/</span> <span>Report Missing Person</span></div>
+      <div class="page-heading"><span class="eyebrow">VERIFIED CITIZEN ACCOUNT REQUIRED</span><h1>Report a missing person</h1><p>Police verify each report before it appears in public search. Fields marked * are required.</p></div>
+      <div class="progress-stepper wide-form" style="margin-bottom:18px" id="reportFormStepper">
+        <div class="step-pill done" id="reportStep1">1. Person Details</div>
+        <div class="step-pill" id="reportStep2">2. Last-Seen Info</div>
+        <div class="step-pill" id="reportStep3">3. Police Reference &amp; Consent</div>
+      </div>
+      <form id="missingForm" class="form-shell wide-form">
+        <div class="ocr-scanner-box" style="margin-bottom:18px">
+          <div class="geo-picker-head">
+            <div>
+              <span class="eyebrow">AI DOCUMENT SCANNER (OCR · EN / ಕನ್ನಡ / हिन्दी)</span>
+              <h3 style="margin:4px 0 0">Auto-Fill Draft from Document / FIR / Handwritten Note</h3>
+            </div>
+            <button class="btn btn-secondary btn-small" type="button" onclick="FindHopeCommunity.runDocumentOcrScan(this)">Scan &amp; Suggest Fields</button>
+          </div>
+          <div class="form-grid" style="margin-top:8px">
+            <label>Document photo (ID / FIR / paper note)<input id="mOcrFile" type="file" accept="image/jpeg,image/png,image/webp"></label>
+            <label>Or paste Kannada / English / Hindi note text<textarea id="mOcrRawText" rows="2" placeholder="e.g. Name: Arjun Rao&#10;Age: 26&#10;Location: Mysuru"></textarea></label>
+          </div>
+          <div id="mOcrStatus" class="notice hidden" style="margin-top:8px"></div>
+        </div>
+        <div class="data-quality-strip">
+          <div id="mDataQualityPreview">Data completeness check: fill person and location fields for accurate alerts.</div>
+          <button class="btn btn-outline btn-small" type="button" style="margin-top:8px" onclick="FindHopeCommunity.runPreSubmitQualityCheck(this)">✓ Run AI Case Quality &amp; Duplicate Check</button>
+          <div id="mQualityCheckOut" class="hidden" style="margin-top:10px"></div>
+        </div>
+        <h3>Person's information</h3>
+        <div class="form-grid">
+          <label>Full name *<input id="mName" required maxlength="100" placeholder="Enter full name"></label>
+          <label>Age *<input id="mAge" type="number" min="0" max="120" required placeholder="Age in years"></label>
+          <label>Gender<select id="mGender"><option value="">Select</option><option>Female</option><option>Male</option><option>Other / Not known</option></select></label>
+          <label>Approximate height (cm)<input id="mHeight" type="number" min="30" max="250" placeholder="e.g. 165"></label>
+          <label>Approximate weight (kg)<input id="mWeight" type="number" min="1" max="300" placeholder="e.g. 60"></label>
+          <label>Build / physical appearance<input id="mBuild" placeholder="e.g. slim, medium build"></label>
+          <label>Identification marks<input id="mMarks" placeholder="Birthmark, scar, tattoo, etc."></label>
+          <label>Languages spoken<input id="mLanguages" placeholder="Languages"></label>
+          <label class="span-2">Recent photograph *<div class="upload-box upload-dropzone" id="mPhotoDropzone"><input id="mPhoto" type="file" accept="image/jpeg,image/png,image/webp" required><small>Drag and drop a clear JPEG, PNG, or WebP photograph here, or click to browse (max 2 MB).</small><img id="mPreview" class="upload-preview hidden" alt="Photo preview"></div></label>
+        </div>
+        <h3>Last-seen information</h3>
+        <div class="form-grid">
+          <label>Date last seen *<span class="picker-field"><input id="mDate" type="text" data-picker="date" pattern="\d{4}-\d{2}-\d{2}" placeholder="YYYY-MM-DD" autocomplete="off" required><button class="btn btn-outline picker-trigger" type="button" aria-label="Open calendar">📅</button></span></label>
+          <label>Approximate time<span class="picker-field"><input id="mTime" type="text" data-picker="time" pattern="([01]\d|2[0-3]):[0-5]\d" placeholder="HH:MM (24h)" autocomplete="off"><button class="btn btn-outline picker-trigger" type="button" aria-label="Open clock">🕒</button></span></label>
+          <label class="span-2">Last-seen location / address *<input id="mLocation" required placeholder="Area, landmark, street address"></label>
+          <label>District<input id="mDistrict" maxlength="100" placeholder="e.g. Bengaluru Urban"></label>
+          <label>City / Town<input id="mCity" maxlength="100" placeholder="e.g. Bengaluru"></label>
+          <label>Latitude (optional)<input id="mLat" type="number" step="any" min="-90" max="90" placeholder="e.g. 12.9716"></label>
+          <label>Longitude (optional)<input id="mLng" type="number" step="any" min="-180" max="180" placeholder="e.g. 77.5946"></label>
+          <div class="span-2 geo-picker-wrap">
+            <div class="geo-picker-head">
+              <small class="muted">Optional map coordinates (shown at area level publicly, exact to police)</small>
+              <button class="btn btn-outline btn-small" id="mPickGeoBtn" type="button">📍 Detect / Estimate Location</button>
+            </div>
+            <div id="mMapPickerCanvas"></div>
+          </div>
+          <label>Clothing worn<input id="mClothing" placeholder="Describe clothing and footwear"></label>
+          <label>Other belongings<input id="mBelongings" placeholder="Bag, phone, vehicle, etc."></label>
+          <label class="span-2">
+            <span style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+              <span>Additional circumstances</span>
+              <span style="display:inline-flex;gap:6px;align-items:center">
+                <select id="mVoiceLang" style="width:auto;padding:3px 8px;font-size:12px" aria-label="Voice dictation language"><option value="en-IN">Voice: English</option><option value="kn-IN">Voice: ಕನ್ನಡ</option><option value="hi-IN">Voice: हिन्दी</option></select>
+                <button class="btn btn-outline btn-small" type="button" onclick="FindHopeCommunity.startVoiceReportInput('mCircumstances', 'mVoiceLang')">🎤 Dictate Circumstances</button>
+              </span>
+            </span>
+            <textarea id="mCircumstances" rows="3" placeholder="Where they were going, circumstances, medical or assistance needs if relevant..."></textarea>
+          </label>
+        </div>
+        <div class="disaster-toggle-box">
+          <label class="inline-check"><input type="checkbox" id="mDisasterMode"> <strong>Disaster / Mass-Emergency Missing Report Mode</strong> (prioritizes emergency risk flagging)</label>
+          <input id="mDisasterEvent" maxlength="120" placeholder="Optional disaster event / relief camp / region (e.g. Coastal Flood Response 2026)">
+        </div>
+        <h3>Complainant / police information</h3>
+        <div class="form-grid">
+          <label>Complainant name *<input id="mReporter" required readonly></label>
+          <label>Relationship to person<input id="mRelation" placeholder="Parent, friend, etc."></label>
+          <label>Contact phone *<input id="mPhone" type="tel" required readonly></label>
+          <label>Contact email<input id="mEmail" type="email" readonly><small>These contact details come from your citizen account.</small></label>
+          <label>Police station contacted<input id="mStation" placeholder="Police station name"></label>
+          <label>Complaint / FIR / CSR number<input id="mComplaint" placeholder="If already available"></label>
+          <label class="span-2">Other information for authorized police review<textarea id="mPoliceNotes" rows="3" placeholder="Private notes for authorized police review"></textarea></label>
+        </div>
+        <label class="consent"><input type="checkbox" id="mConsent" required> I confirm that the information is accurate to the best of my knowledge and understand that this demo is not an official police reporting service.</label>
+        <button class="btn btn-primary btn-large" type="submit">Submit missing-person report</button>
+      </form>
+    </section>
+
+    <section id="foundPage" class="page">
+      <div class="page-heading"><span class="eyebrow">CITIZEN ACCOUNT REQUIRED</span><h1>Report a person you found</h1><p>Submitted found-person information is stored securely for police review and candidate case matching. Photographs and contact numbers are kept private to authorized police.</p></div>
+      <form id="foundForm" class="form-shell wide-form">
+        <div class="notice">If the person appears injured, distressed, is a child, or may be in danger, contact police or emergency services immediately. Do not publish their private details or photograph publicly.</div>
+        <div class="form-grid">
+          <label>Approximate age<input id="fAge" type="number" min="0" max="120" placeholder="Estimated age"></label>
+          <label>Gender (if known)<select id="fGender"><option value="">Not known</option><option>Female</option><option>Male</option><option>Other / Not known</option></select></label>
+          <label>Approximate height (cm)<input id="fHeight" type="number" min="30" max="250" placeholder="e.g. 160"></label>
+          <label>Clothing / appearance<input id="fClothing" placeholder="Describe clothing and appearance"></label>
+          <label class="span-2">Where was the person found? *<input id="fLocation" required placeholder="Area, landmark, street"></label>
+          <label>District<input id="fDistrict" maxlength="100" placeholder="District"></label>
+          <label>City / Town<input id="fCity" maxlength="100" placeholder="City / Town"></label>
+          <label>Latitude (optional)<input id="fLat" type="number" step="any" min="-90" max="90" placeholder="e.g. 12.9716"></label>
+          <label>Longitude (optional)<input id="fLng" type="number" step="any" min="-180" max="180" placeholder="e.g. 77.5946"></label>
+          <div class="span-2 geo-picker-wrap">
+            <div class="geo-picker-head">
+              <small class="muted">Optional map pin (strictly restricted to authorized police)</small>
+              <button class="btn btn-outline btn-small" id="fPickGeoBtn" type="button">📍 Detect / Estimate Location</button>
+            </div>
+            <div id="fMapPickerCanvas"></div>
+          </div>
+          <label>Date found *<span class="picker-field"><input id="fDate" type="text" data-picker="date" pattern="\d{4}-\d{2}-\d{2}" placeholder="YYYY-MM-DD" autocomplete="off" required><button class="btn btn-outline picker-trigger" type="button" aria-label="Open calendar">📅</button></span></label>
+          <label>Time found *<span class="picker-field"><input id="fTime" type="text" data-picker="time" pattern="([01]\d|2[0-3]):[0-5]\d" placeholder="HH:MM (24h)" autocomplete="off" required><button class="btn btn-outline picker-trigger" type="button" aria-label="Open clock">🕒</button></span></label>
+          <label class="span-2">Your contact number *<input id="fPhone" type="tel" required pattern="\+[1-9][0-9]{7,14}" placeholder="+919876543210"></label>
+          <label class="span-2">Additional observations<textarea id="fNotes" rows="3" placeholder="Only relevant observations; avoid assumptions."></textarea></label>
+          <label class="span-2">Photo (only if appropriate and safe)<div class="upload-box upload-dropzone" id="fPhotoDropzone"><input id="fPhoto" type="file" accept="image/jpeg,image/png,image/webp"><small>Drag and drop or click to select an optional image. Kept private to authorized police.</small><img id="fPreview" class="upload-preview hidden" alt="Photo preview"></div></label>
+        </div>
+        <label class="consent"><input type="checkbox" id="fConsent" required> I confirm these details are accurate to the best of my knowledge.</label>
+        <button class="btn btn-primary btn-large" type="submit">Submit found-person information</button>
+      </form>
+    </section>
+
+    <section id="searchPage" class="page">
+      <div class="page-heading"><span class="eyebrow">PUBLIC REPORT DIRECTORY</span><h1>Search verified reports</h1><p>No sign-in is needed. Missing-person reports appear here only after police verification. Submit a sighting tip or contact police directly with credible information.</p></div>
+      <div id="publicDisasterBanner" class="notice warning-notice hidden" style="margin-bottom:14px"></div>
+      <div class="smart-search-bar">
+        <input id="smartNlQuery" placeholder="Natural-language EN/ಕನ್ನಡ search (e.g. 'cases reported in Shivamogga this month' or 'ಶಿವಮೊಗ್ಗ ಕೇಸ್‌ಗಳು')">
+        <button class="btn btn-secondary" type="button" onclick="FindHopeCommunity.runSmartNaturalSearch()">✨ Smart Search</button>
+      </div>
+      <div class="audit-details" style="margin-bottom:10px">
+        <button class="reason-chip" type="button" onclick="FindHopeCommunity.quickSmartQuery('Find cases reported in Shivamogga this month')">Shivamogga this month</button>
+        <button class="reason-chip" type="button" onclick="FindHopeCommunity.quickSmartQuery('Show cases awaiting verification')">Awaiting verification</button>
+        <button class="reason-chip" type="button" onclick="FindHopeCommunity.quickSmartQuery('Show my recently updated cases')">My recent cases</button>
+        <button class="reason-chip" type="button" onclick="FindHopeCommunity.quickSmartQuery('ಶಿವಮೊಗ್ಗ ಕೇಸ್‌ಗಳು')">ಶಿವಮೊಗ್ಗ ಕೇಸ್</button>
+      </div>
+      <div id="smartSearchMeta" class="notice hidden" style="margin-bottom:14px"></div>
+      <div class="search-tools">
+        <input id="searchInput" placeholder="Search by name, location, or Case ID...">
+        <input id="searchDistrictFilter" placeholder="District or City filter" style="max-width:190px">
+        <input id="searchDateFromFilter" type="text" data-picker="date" placeholder="From YYYY-MM-DD" style="max-width:155px" aria-label="Last-seen from date">
+        <select id="statusFilter">
+          <option value="all">All public statuses</option>
+          <option>Under Verification</option>
+          <option>FIR Registered</option>
+          <option>Investigation Started</option>
+          <option>Found information</option>
+        </select>
+      </div>
+      <div id="publicMapContainer" style="margin-bottom:24px"></div>
+      <div id="searchCards" class="cards-grid"></div>
+      <section class="section recent-section" style="padding-left:0;padding-right:0">
+        <div class="section-heading"><div><span class="eyebrow">CASE ARCHIVE</span><h2>Resolved &amp; closed archive</h2></div></div>
+        <div id="recentClosedSearchCards" class="cards-grid"></div>
+      </section>
+    </section>
+
+    <section id="policePage" class="page">
+      <div class="police-shell">
+        <aside class="police-sidebar" aria-label="Police dashboard navigation">
+          <div class="police-officer-card" id="policeSidebarOfficer">
+            <span class="eyebrow">AUTHORIZED POLICE</span>
+            <strong>Officer Portal</strong>
+            <small>Verification &amp; Case Control</small>
+          </div>
+          <nav class="police-side-nav" aria-label="Police workspace sections">
+            <button class="side-nav-btn active" data-tab="missing" onclick="setPoliceTab('missing',this)">Missing Reports</button>
+            <button class="side-nav-btn" type="button" onclick="showPage('policeManageCases')">Manage Cases</button>
+            <button class="side-nav-btn" data-tab="analytics" onclick="setPoliceTab('analytics',this)">
+              <span class="side-nav-label">
+                <svg class="side-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 3v18h18"/><path d="M7 16v-4"/><path d="M12 16V8"/><path d="M17 16v-6"/>
+                </svg>
+                Investigation Analytics
+              </span>
+            </button>
+            <button class="side-nav-btn" data-tab="found" onclick="setPoliceTab('found',this)">Found Reports</button>
+            <button class="side-nav-btn" data-tab="matches" onclick="setPoliceTab('matches',this)">Matches &amp; Tips</button>
+            <button class="side-nav-btn" data-tab="map" onclick="setPoliceTab('map',this)">Live Map &amp; Sightings</button>
+            <button class="side-nav-btn" data-tab="tasks" onclick="setPoliceTab('tasks',this)">Tasks &amp; Reminders</button>
+            <button class="side-nav-btn" data-tab="intelligence" onclick="setPoliceTab('intelligence',this)">AI Intelligence &amp; Reports</button>
+            <button class="side-nav-btn" data-tab="referrals" onclick="setPoliceTab('referrals',this)">Station Referrals</button>
+            <button class="side-nav-btn" data-tab="disasters" onclick="setPoliceTab('disasters',this)">Disaster Mode</button>
+            <button class="side-nav-btn" data-tab="duplicates" onclick="setPoliceTab('duplicates',this)">Duplicate Checks</button>
+            <button class="side-nav-btn" data-tab="notifications" onclick="setPoliceTab('notifications',this)">Alerts Center</button>
+            <button class="side-nav-btn" data-tab="closed" onclick="setPoliceTab('closed',this)">Closed Cases</button>
+            <button class="side-nav-btn sp-only-nav hidden" data-tab="archived" onclick="setPoliceTab('archived',this)">Archived Cases</button>
+            <button class="side-nav-btn sp-only-nav hidden" data-tab="manageOfficers" onclick="setPoliceTab('manageOfficers',this)">Police Officer Management</button>
+            <button class="side-nav-btn sp-only-nav hidden" data-tab="approvals" onclick="setPoliceTab('approvals',this)">Police Registration Requests</button>
+            <button class="side-nav-btn sp-only-nav hidden" data-tab="spRequests" onclick="setPoliceTab('spRequests',this)">SP Requests &amp; History</button>
+            <button class="side-nav-btn" data-tab="audit" onclick="setPoliceTab('audit',this)">Audit Log</button>
+            <button class="side-nav-btn" data-tab="security" onclick="setPoliceTab('security',this)">Security Settings</button>
+          </nav>
+        </aside>
+        <div class="police-main">
+          <div id="policeTable"></div>
+          <div id="policeCaseTimeline" class="case-timeline-panel hidden"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="policeManageCasesPage" class="page">
+      <div class="police-shell">
+        <aside class="police-sidebar" aria-label="Police case management navigation">
+          <div class="police-officer-card" id="policeManageSidebarOfficer">
+            <span class="eyebrow">AUTHORIZED POLICE</span>
+            <strong>Officer Portal</strong>
+            <small>Verification &amp; Case Control</small>
+          </div>
+          <nav class="police-side-nav" aria-label="Police workspace sections">
+            <button class="side-nav-btn" type="button" onclick="openPoliceTabFromManage('missing')">Missing Reports</button>
+            <button class="side-nav-btn active" type="button" onclick="showPage('policeManageCases')">Manage Cases</button>
+            <button class="side-nav-btn" type="button" onclick="openPoliceTabFromManage('analytics')">
+              <span class="side-nav-label">
+                <svg class="side-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 3v18h18"/><path d="M7 16v-4"/><path d="M12 16V8"/><path d="M17 16v-6"/>
+                </svg>
+                Investigation Analytics
+              </span>
+            </button>
+            <button class="side-nav-btn" type="button" onclick="openPoliceTabFromManage('found')">Found Reports</button>
+            <button class="side-nav-btn" type="button" onclick="openPoliceTabFromManage('matches')">Matches &amp; Tips</button>
+            <button class="side-nav-btn" type="button" onclick="openPoliceTabFromManage('map')">Live Map &amp; Sightings</button>
+            <button class="side-nav-btn" type="button" onclick="openPoliceTabFromManage('tasks')">Tasks &amp; Reminders</button>
+            <button class="side-nav-btn" type="button" onclick="openPoliceTabFromManage('intelligence')">AI Intelligence &amp; Reports</button>
+            <button class="side-nav-btn" type="button" onclick="openPoliceTabFromManage('referrals')">Station Referrals</button>
+            <button class="side-nav-btn" type="button" onclick="openPoliceTabFromManage('disasters')">Disaster Mode</button>
+            <button class="side-nav-btn" type="button" onclick="openPoliceTabFromManage('duplicates')">Duplicate Checks</button>
+            <button class="side-nav-btn" type="button" onclick="openPoliceTabFromManage('notifications')">Alerts Center</button>
+            <button class="side-nav-btn" type="button" onclick="openPoliceTabFromManage('closed')">Closed Cases</button>
+            <button class="side-nav-btn sp-only-nav hidden" type="button" onclick="openPoliceTabFromManage('archived')">Archived Cases</button>
+            <button class="side-nav-btn sp-only-nav hidden" type="button" onclick="openPoliceTabFromManage('manageOfficers')">Police Officer Management</button>
+            <button class="side-nav-btn sp-only-nav hidden" type="button" onclick="openPoliceTabFromManage('approvals')">Police Registration Requests</button>
+            <button class="side-nav-btn sp-only-nav hidden" type="button" onclick="openPoliceTabFromManage('spRequests')">SP Requests &amp; History</button>
+            <button class="side-nav-btn" type="button" onclick="openPoliceTabFromManage('audit')">Audit Log</button>
+            <button class="side-nav-btn" type="button" onclick="openPoliceTabFromManage('security')">Security Settings</button>
+          </nav>
+        </aside>
+        <div class="police-main">
+          <div class="police-header">
+            <div class="case-card-heading">
+              <div>
+                <span class="eyebrow">CASE MANAGEMENT</span>
+                <h1>Manage Cases</h1>
+                <p>Filter active, pending, and found-person cases by text, status, and date, edit handling officers, and close verified cases.</p>
+              </div>
+              <a class="btn btn-outline btn-small" href="/api/police/export" download="findhope-cases-export.csv">Export CSV</a>
+            </div>
+          </div>
+          <div class="dashboard-panel" style="padding:18px">
+            <div class="case-manager-search" style="margin:0 0 16px">
+              <input id="policeCaseQuery" placeholder="Search Case ID, person, location, or officer">
+              <select id="policeCaseStatus" aria-label="Filter cases by status">
+                <option value="">All active &amp; pending statuses</option>
+                <option value="Report Submitted">Report Submitted</option>
+                <option value="Under Verification">Under Verification</option>
+                <option value="FIR Registered">FIR Registered</option>
+                <option value="Investigation Started">Investigation Started</option>
+                <option value="Person Found">Person Found</option>
+              </select>
+              <input id="policeDateFrom" type="text" data-picker="date" placeholder="From YYYY-MM-DD" style="max-width:165px" aria-label="Filter from date">
+              <input id="policeDateTo" type="text" data-picker="date" placeholder="To YYYY-MM-DD" style="max-width:165px" aria-label="Filter to date">
+              <select id="policeCaseSort" aria-label="Sort cases">
+                <option value="newest">Newest updated</option>
+                <option value="oldest">Oldest updated</option>
+              </select>
+              <button class="btn btn-primary" type="button" onclick="searchPoliceCases(1)">Filter</button>
+            </div>
+            <div id="policeCaseResults"><div class="empty-state">Loading cases…</div></div>
+            <div id="policeManagePagination" class="pagination-bar"></div>
+          </div>
+          <div id="policeManageCaseTimeline" class="case-timeline-panel hidden"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="detailPage" class="page narrow-page">
+      <div id="detailContent"></div>
+    </section>
+
+    <section id="aiChatPage" class="page fh-ai-page" aria-label="FindHope AI Assistant"></section>
+  </main>
+
+  <!-- Printable Missing-Person Poster Modal -->
+  <div id="posterModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="posterModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <h3 id="posterModalTitle">Missing-Person Poster Preview</h3>
+        <button class="btn btn-outline btn-small" type="button" onclick="closeModal('posterModal')">Close</button>
+      </div>
+      <div id="posterPrintable"></div>
+      <div class="modal-actions">
+        <button class="btn btn-outline" type="button" onclick="closeModal('posterModal')">Close</button>
+        <button class="btn btn-primary" type="button" onclick="printMissingPoster()">Print / Save PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Public Sighting / Tip Modal -->
+  <div id="tipModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="tipModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <h3 id="tipModalTitle">Submit a Sighting / Tip</h3>
+        <button class="btn btn-outline btn-small" type="button" onclick="closeModal('tipModal')">Close</button>
+      </div>
+      <p class="muted" id="tipModalCaseLabel"></p>
+      <div class="notice">Tips are shared strictly with authorized police officers and are never published publicly. If the person is in immediate danger, call emergency services.</div>
+      <form id="tipForm">
+        <input type="hidden" id="tipCaseId">
+        <input type="text" id="tipWebsite" class="hidden" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <label>Where was the person seen? *<input id="tipLocation" required maxlength="250" placeholder="Area, landmark, town/city"></label>
+        <div class="form-grid">
+          <label>District / City (optional)<input id="tipDistrict" maxlength="100" placeholder="District or City"></label>
+          <label>Date seen *<span class="picker-field"><input id="tipDate" type="text" data-picker="date" pattern="\d{4}-\d{2}-\d{2}" placeholder="YYYY-MM-DD" autocomplete="off" required><button class="btn btn-outline picker-trigger" type="button" aria-label="Open calendar">📅</button></span></label>
+          <label>Time seen *<span class="picker-field"><input id="tipTime" type="text" data-picker="time" pattern="([01]\d|2[0-3]):[0-5]\d" placeholder="HH:MM (24h)" autocomplete="off" required><button class="btn btn-outline picker-trigger" type="button" aria-label="Open clock">🕒</button></span></label>
+        </div>
+        <label>Sighting details *<textarea id="tipDescription" rows="3" required maxlength="2000" placeholder="Direction of travel, companion details, clothing, condition..."></textarea></label>
+        <label>Optional photo of sighting (police-only, max 2 MB)<div class="upload-box"><input id="tipPhoto" type="file" accept="image/jpeg,image/png,image/webp"><img id="tipPhotoPreview" class="upload-preview hidden" alt="Tip photo preview"></div></label>
+        <div class="form-grid">
+          <label>Your name (optional)<input id="tipReporterName" maxlength="80" placeholder="Leave blank to submit anonymously"></label>
+          <label>Contact phone or email (optional)<input id="tipReporterContact" maxlength="120" placeholder="For police follow-up"></label>
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-outline" type="button" onclick="closeModal('tipModal')">Cancel</button>
+          <button class="btn btn-primary" type="submit">Send tip to police</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Police Link Found Report to Missing Case Modal -->
+  <div id="linkFoundModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="linkFoundModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <h3 id="linkFoundModalTitle">Link Found Report to Missing Case</h3>
+        <button class="btn btn-outline btn-small" type="button" onclick="closeModal('linkFoundModal')">Close</button>
+      </div>
+      <form id="linkFoundForm">
+        <input type="hidden" id="linkFoundReportId">
+        <p class="muted" id="linkFoundReportLabel"></p>
+        <label>Missing Case ID *<input id="linkCaseId" required maxlength="32" placeholder="FH-2026-001"></label>
+        <label>Police match remarks<textarea id="linkRemarks" rows="3" maxlength="2000" placeholder="How identity/location was verified or notes for investigation..."></textarea></label>
+        <label class="consent"><input type="checkbox" id="linkMarkPersonFound"> Also mark the linked missing case as "Person Found" (removed from public search)</label>
+        <div class="modal-actions">
+          <button class="btn btn-outline" type="button" onclick="closeModal('linkFoundModal')">Cancel</button>
+          <button class="btn btn-primary" type="submit">Confirm match &amp; link</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Police Case Closure Confirmation Modal -->
+  <div id="closeCaseModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="closeCaseModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <h3 id="closeCaseModalTitle">Confirm Case Closure</h3>
+        <button class="btn btn-outline btn-small" type="button" onclick="closeModal('closeCaseModal')">Close</button>
+      </div>
+      <form id="closeCaseForm">
+        <input type="hidden" id="closeCaseId">
+        <div class="notice warning-notice" id="closeCaseSummary"></div>
+        <p class="muted" style="margin:8px 0 12px;font-size:13px">Closing this case saves the official closure date, removes it from Manage Cases, and moves it to the police Closed Cases archive.</p>
+        <label>Closure remarks *<textarea id="closeCaseRemarks" rows="3" required maxlength="2000" placeholder="Summarize recovery verification, family handover, or official closure notes..."></textarea></label>
+        <div class="modal-actions">
+          <button class="btn btn-outline" type="button" onclick="closeModal('closeCaseModal')">Cancel</button>
+          <button class="btn btn-danger" id="confirmCloseCaseBtn" type="submit">Confirm Close Case</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- SP Archive Closed Case Modal -->
+  <div id="archiveCaseModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="archiveCaseModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <h3 id="archiveCaseModalTitle">Archive Closed Case (SP Only)</h3>
+        <button class="btn btn-outline btn-small" type="button" onclick="closeModal('archiveCaseModal')">Close</button>
+      </div>
+      <form id="archiveCaseForm">
+        <input type="hidden" id="archiveCaseId">
+        <div class="notice warning-notice" id="archiveCaseSummary"></div>
+        <p class="muted" style="margin:8px 0 12px;font-size:13px">Archiving removes this closed case from ordinary Police Officers' Closed Cases tabs and searches. Only Superintendents of Police can inspect or restore archived records.</p>
+        <label>Archival remarks<textarea id="archiveCaseRemarks" rows="3" maxlength="1000" placeholder="Reason for administrative archival or command retention notes..."></textarea></label>
+        <div class="modal-actions">
+          <button class="btn btn-outline" type="button" onclick="closeModal('archiveCaseModal')">Cancel</button>
+          <button class="btn btn-danger" id="confirmArchiveCaseBtn" type="submit">Archive Closed Case</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- SP Request Verification Document Modal -->
+  <div id="spDocPreviewModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="spDocModalTitle">
+    <div class="modal-dialog" style="max-width:760px">
+      <div class="modal-head">
+        <h3 id="spDocModalTitle">SP Verification Document</h3>
+        <button class="btn btn-outline btn-small" type="button" onclick="closeModal('spDocPreviewModal')">Close</button>
+      </div>
+      <div id="spDocPreviewBody"></div>
+    </div>
+  </div>
+
+  <!-- SP Officer Registration Details Modal -->
+  <div id="officerDetailsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="officerDetailsModalTitle">
+    <div class="modal-dialog" style="max-width:660px">
+      <div class="modal-head">
+        <h3 id="officerDetailsModalTitle">Police Registration Request Details</h3>
+        <button class="btn btn-outline btn-small" type="button" onclick="closeModal('officerDetailsModal')">Close</button>
+      </div>
+      <div id="officerDetailsModalBody"></div>
+    </div>
+  </div>
+
+  <!-- SP Reject Police Registration Modal -->
+  <div id="rejectOfficerModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="rejectOfficerModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <h3 id="rejectOfficerModalTitle">Reject Police Registration Request</h3>
+        <button class="btn btn-outline btn-small" type="button" onclick="closeModal('rejectOfficerModal')">Close</button>
+      </div>
+      <form id="rejectOfficerForm">
+        <input type="hidden" id="rejectOfficerId">
+        <div class="notice warning-notice" id="rejectOfficerSummary"></div>
+        <label style="margin-top:10px">Rejection Reason *<textarea id="rejectOfficerReason" rows="3" required maxlength="500" placeholder="Enter specific verification failure or reason why this officer registration is rejected..."></textarea></label>
+        <div class="modal-actions">
+          <button class="btn btn-outline" type="button" onclick="closeModal('rejectOfficerModal')">Cancel</button>
+          <button class="btn btn-danger" id="confirmRejectOfficerBtn" type="submit">Confirm Reject</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- SP Edit Police Officer Modal -->
+  <div id="editOfficerModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="editOfficerModalTitle">
+    <div class="modal-dialog" style="max-width:640px">
+      <div class="modal-head">
+        <h3 id="editOfficerModalTitle">Edit Police Officer Record</h3>
+        <button class="btn btn-outline btn-small" type="button" onclick="closeModal('editOfficerModal')">Close</button>
+      </div>
+      <form id="editOfficerForm">
+        <input type="hidden" id="editOfficerId">
+        <div class="notice" id="editOfficerSummary" style="margin-bottom:12px"></div>
+        <div class="form-grid">
+          <label>Officer Name *<input id="editOfficerName" required maxlength="80" placeholder="Full officer name"></label>
+          <label>Official Police ID *<input id="editOfficerPoliceId" required maxlength="32" placeholder="e.g. KA-BLR-104"><small class="muted">Changing Police ID retires the old ID to history so it cannot be transferred.</small></label>
+          <label>Designation *<input id="editOfficerDesignation" list="policeDesignationList" required maxlength="80" placeholder="e.g. Inspector, Sub-Inspector"></label>
+          <label>Police Station *<input id="editOfficerStation" required maxlength="120" placeholder="Assigned police station"></label>
+          <label>Official Email *<input id="editOfficerEmail" type="email" required maxlength="120" placeholder="officer@police.in"></label>
+          <label>Mobile Number *<input id="editOfficerPhone" type="tel" required maxlength="20" placeholder="+919876543210"></label>
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-outline" type="button" onclick="closeModal('editOfficerModal')">Cancel</button>
+          <button class="btn btn-primary" id="saveEditOfficerBtn" type="submit">Save Officer Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- SP Deactivate Official Police ID Modal -->
+  <div id="deactivatePoliceIdModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="deactivatePoliceIdModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <h3 id="deactivatePoliceIdModalTitle">Deactivate Official Police ID</h3>
+        <button class="btn btn-outline btn-small" type="button" onclick="closeModal('deactivatePoliceIdModal')">Close</button>
+      </div>
+      <form id="deactivatePoliceIdForm">
+        <input type="hidden" id="deactivateIdOfficerId">
+        <div class="notice warning-notice" id="deactivateIdSummary"></div>
+        <p class="muted" style="margin:8px 0 10px;font-size:13px">Deactivating this Police ID immediately blocks logins using this badge ID, revokes active officer sessions, and permanently retires the ID in assignment history.</p>
+        <label>Deactivation Reason *<textarea id="deactivateIdReason" rows="3" required maxlength="500" placeholder="Enter reason for deactivating this Official Police ID..."></textarea></label>
+        <div class="modal-actions">
+          <button class="btn btn-outline" type="button" onclick="closeModal('deactivatePoliceIdModal')">Cancel</button>
+          <button class="btn btn-danger" id="confirmDeactivateIdBtn" type="submit">Confirm Deactivate Police ID</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- SP Remove Police Account Confirmation Modal -->
+  <div id="removeOfficerModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="removeOfficerModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <h3 id="removeOfficerModalTitle">Remove Police Account Credentials</h3>
+        <button class="btn btn-outline btn-small" type="button" onclick="closeModal('removeOfficerModal')">Close</button>
+      </div>
+      <form id="removeOfficerForm">
+        <input type="hidden" id="removeOfficerId">
+        <div class="notice warning-notice" id="removeOfficerSummary"></div>
+        <p class="muted" style="margin:8px 0 10px;font-size:13px">Removing this officer revokes their login credentials, terminates all active sessions immediately, preserves all historical case records and audit logs, and requires a new registration and SP approval to regain access.</p>
+        <label>Removal Reason *<textarea id="removeOfficerReason" rows="3" required maxlength="500" placeholder="Enter administrative reason for removing officer login access..."></textarea></label>
+        <label class="consent"><input type="checkbox" id="removeOfficerConfirm" required> I confirm removing this officer's login credentials and revoking all active sessions immediately.</label>
+        <div class="modal-actions">
+          <button class="btn btn-outline" type="button" onclick="closeModal('removeOfficerModal')">Cancel</button>
+          <button class="btn btn-danger" id="confirmRemoveOfficerBtn" type="submit">Remove Police Account</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <footer>
+    <div class="footer-brand">FindHope · Missing Person Finder</div>
+    <p>A community-supported coordination platform. Educational prototype not affiliated with any police department or government agency.</p>
+    <p class="footer-warning">For emergencies or official missing-person complaints, contact your local police directly.</p>
+  </footer>
+  <div id="toast" class="toast" role="status"></div>
+  <div id="chatbotRoot"></div>
+  <script src="js/api.js"></script>
+  <script src="js/validation.js"></script>
+  <script src="js/auth-ui.js"></script>
+  <script src="js/datetime-picker.js"></script>
+  <script src="js/poster.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/pwa.js"></script>
+  <script src="js/community.js"></script>
+  <script src="js/citizen.js"></script>
+  <script src="js/police.js"></script>
+  <script src="js/intelligence.js"></script>
+  <script src="js/chatbot.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>

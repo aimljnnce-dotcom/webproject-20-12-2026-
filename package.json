@@ -1,0 +1,20 @@
+{
+  "name": "findhope-missing-person-finder",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@google/genai": "^3.12.0",
+    "better-sqlite3": "^12.4.1"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "allowScripts": {
+    "better-sqlite3@12.11.1": true,
+    "protobufjs@7.6.6": true
+  }
+}

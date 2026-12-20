@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Local database and private data
+data/findhope.sqlite
+data/findhope.sqlite-*
+data/citizens.json
+data/evidence/
+
+# Logs and test output
+*.log
+coverage/
